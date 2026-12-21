@@ -40,6 +40,8 @@ Los clientes que consultan por servicios de marketing digital suelen hacer pregu
 
 ### Flujo completo ejecutado en n8n
 ![Flujo n8n en verde](./workflow-canvas.png.png)
+### Respuesta del Agente y confirmación de registro
+![Ejecución exitosa en chat](./ejecucion-exitosa.png.png)
 
 ### Respuesta del Agente y confirmación de registro
 ![Ejecución exitosa en chat](./ejecucion-exitosa.png.png)
