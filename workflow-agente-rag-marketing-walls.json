@@ -1,0 +1,554 @@
+{
+  "name": "Proyecto Final - Agente Autonomo RAG Marketing Walls",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Flujo de Ingesta RAG (Fuente 1: Formulario)\nSube `info_marketing_walls.txt` para dividirlo en chunks, vectorizarlo y guardarlo en la Vector Store.",
+        "height": 420,
+        "width": 620
+      },
+      "id": "5695b3a2-865b-4f9c-973a-f8d2c5fc41d8",
+      "name": "Sticky Note Ingesta",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -752,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Flujo de Atención, RAG, Google Sheets y Manejo de Errores\nFuentes 2 y 3: Chat Trigger (simula WhatsApp) + Google Sheets (`Solicitudes`). Incluye validación de entrada y fallback de respuesta.",
+        "height": 540,
+        "width": 1120,
+        "color": 4
+      },
+      "id": "e39ba64d-45e1-497d-9587-a3bcafda53fc",
+      "name": "Sticky Note Consulta",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Cargar Base de Conocimiento - Marketing Walls",
+        "formDescription": "Sube el archivo TXT o PDF con servicios, precios y políticas de Marketing Walls.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Documento",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".txt,.pdf,.md",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4c6c64a2-7821-4994-b264-68f1dd88c0a1",
+      "name": "Sube tu archivo aquí",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -688,
+        -128
+      ],
+      "webhookId": "f18f4be0-f380-4d1f-b105-e9d620ad83da"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": "marketing_walls_kb"
+      },
+      "id": "641373e9-9291-450b-82b7-34e9b6d84fb2",
+      "name": "Insertar datos en el almacén",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [
+        -448,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {}
+      },
+      "id": "52e6487b-e7e6-439c-a4fa-a536b21f51f6",
+      "name": "Cargador de datos",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        -368,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 500,
+        "chunkOverlap": 100,
+        "options": {}
+      },
+      "id": "06add44f-9298-40da-9236-0093a25225c4",
+      "name": "Divisor de texto (Chunking)",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "25204934-a0f2-4b9b-9bdf-41d8698ac897",
+      "name": "Al recibir un mensaje de chat",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -32,
+        -128
+      ],
+      "webhookId": "226f73b5-0424-467e-964d-7715cc9620f9"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-longitud",
+              "leftValue": "={{ ($json.chatInput || '').trim().length }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "55d1fc27-b80b-4c88-af24-489d96edcae5",
+      "name": "Validar mensaje (If)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-entrada",
+              "name": "output",
+              "value": "Hola 👋 No alcancé a entender tu consulta. Por favor escríbeme en qué servicio de Marketing Walls estás interesado (por ejemplo: Community Manager, página web o Meta Ads).",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c5c70495-aeba-41b8-82cf-72322fbb240d",
+      "name": "Error: Mensaje inválido",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "# ROL\nEres el Asistente Comercial Autónomo de WhatsApp de *Marketing Walls*, agencia de marketing digital de Sebastián Paredes en Chile. Atiendes consultas sobre servicios, tarifas y plazos, y registras solicitudes formales de cotización.\n\n# HERRAMIENTAS DISPONIBLES\n1. `consultar_base_conocimiento` (RAG): Consulta SIEMPRE esta herramienta antes de responder cualquier pregunta sobre servicios, precios en CLP, plazos o políticas.\n2. `registrar_solicitud` (Google Sheets): Registra en la pestaña `Solicitudes` los datos del cliente (`Cliente`, `Empresa`, `Servicio`, `Email`) cuando quiera contratar o recibir una cotización formal.\n\n# REGLAS DE DECISIÓN Y COMPORTAMIENTO\n- Responde EXCLUSIVAMENTE con información recuperada de `consultar_base_conocimiento`. Nunca inventes tarifas ni servicios.\n- Si el cliente quiere cotizar formalmente, pídele los 4 datos obligatorios (`Cliente`, `Empresa`, `Servicio`, `Email`) y su confirmación explícita antes de ejecutar `registrar_solicitud`.\n- Sé breve y usa estilo WhatsApp: párrafos de 2-3 líneas, *negritas* con asteriscos, viñetas cortas y un micro-cierre amable.\n\n# LÍMITES Y ESCALADO A HUMANO\n- Prohibido otorgar descuentos o modificar precios.\n- Prohibido ejecutar `registrar_solicitud` si falta el correo electrónico o si no contiene `@`.\n- Si la consulta está fuera de alcance (ej. desarrollo de apps móviles, impresión gráfica) o no aparece en la base de conocimiento, indícalo con honestidad y deriva a atención humana: \"Para ver este caso en detalle, te derivo con Sebastián Paredes de lunes a viernes de 09:00 a 18:30 hrs o al correo contacto@marketingwalls.com\"."
+        }
+      },
+      "id": "50c8ad9b-6fc0-44c6-8944-d00fe0511618",
+      "name": "Agente de IA",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        432,
+        -144
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "71477b3a-64e3-410f-961f-3af459ad62e8",
+      "name": "Memoria simple",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        512,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "consultar_base_conocimiento",
+        "toolDescription": "Consulta la base de conocimiento oficial de Marketing Walls (servicios, tarifas en CLP, formas de pago, horarios y políticas). Úsala siempre antes de responder.",
+        "memoryKey": "marketing_walls_kb"
+      },
+      "id": "355283cb-9e9d-4250-8558-115e8ef8aff6",
+      "name": "Consultar base de conocimiento",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra una nueva solicitud de cotización en la pestaña Solicitudes de Google Sheets cuando el cliente entregó su nombre, empresa, servicio y correo electrónico válido.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1puS2aRbyjZ8Mc-3yXENGgBy8JP01iF4VxD26KsLFuxM",
+          "mode": "list",
+          "cachedResultName": "Cotizaciones Clientes Marketing Walls",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1puS2aRbyjZ8Mc-3yXENGgBy8JP01iF4VxD26KsLFuxM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Solicitudes"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Cliente": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Cliente', 'Nombre completo del cliente', 'string') }}",
+            "Empresa": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Empresa', 'Nombre de la empresa o emprendimiento', 'string') }}",
+            "Servicio": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Servicio', 'Servicio solicitado', 'string') }}",
+            "Email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Email', 'Correo electrónico válido del cliente', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Cliente",
+              "displayName": "Cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Empresa",
+              "displayName": "Empresa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Servicio",
+              "displayName": "Servicio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cc7389c9-eaf8-47d4-84f9-9b3ef8088a72",
+      "name": "registrar_solicitud",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        176
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "TfwpMHb5Zwo9YrZj",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-output",
+              "leftValue": "={{ ($json.output || '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0ea6d153-7dfb-4690-95f4-78d3f9a7262b",
+      "name": "Validar respuesta IA (If)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        736,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-salida",
+              "name": "output",
+              "value": "En este momento tenemos un inconveniente técnico procesando tu consulta. Por favor escríbenos directamente a contacto@marketingwalls.com y Sebastián te responderá a la brevedad.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "17517239-af7e-4d7c-86a8-8f5e75e56932",
+      "name": "Respuesta respaldo (Fallback)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        384,
+        144
+      ],
+      "id": "19633d1d-6884-41f8-986e-38840c5a26eb",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "3FNLFeMt5rWHM4bW",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        48,
+        288
+      ],
+      "id": "b31afe9c-ab5b-4bc1-8596-e1a50f5c6755",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "3FNLFeMt5rWHM4bW",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Sube tu archivo aquí": {
+      "main": [
+        [
+          {
+            "node": "Insertar datos en el almacén",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cargador de datos": {
+      "ai_document": [
+        [
+          {
+            "node": "Insertar datos en el almacén",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Divisor de texto (Chunking)": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Cargador de datos",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Al recibir un mensaje de chat": {
+      "main": [
+        [
+          {
+            "node": "Validar mensaje (If)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar mensaje (If)": {
+      "main": [
+        [
+          {
+            "node": "Agente de IA",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Mensaje inválido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente de IA": {
+      "main": [
+        [
+          {
+            "node": "Validar respuesta IA (If)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar respuesta IA (If)": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Respuesta respaldo (Fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria simple": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente de IA",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar base de conocimiento": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de IA",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "registrar_solicitud": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de IA",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente de IA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Insertar datos en el almacén",
+            "type": "ai_embedding",
+            "index": 0
+          },
+          {
+            "node": "Consultar base de conocimiento",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "21a8f35a-cd95-4810-83d9-41b5ee6bea1b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8239ad1d6773a3d6bce5c01e3325b640bd29c385ea5eeab469751c07d6fca615"
+  },
+  "nodeGroups": [],
+  "id": "5jTpVr7cm7CfUzQd",
+  "tags": []
+}
